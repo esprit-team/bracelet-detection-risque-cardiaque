@@ -1,0 +1,19 @@
+# Documents de travail personnels
+temp/
+
+# Environnement Python local
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Données brutes (à retélécharger depuis PhysioNet, voir README)
+data/raw/
+
+# Fichiers système et éditeur
+.DS_Store
+.vscode/
+.idea/
+
+# Fichiers temporaires Office
+~$*
