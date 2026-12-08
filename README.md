@@ -10,9 +10,9 @@ Chaque objectif métier (BO, *Business Objective*) est traduit en objectif Data 
 
 | Réf. | Objectif métier | Objectif Data Science | Type | Statut |
 |---|---|---|---|---|
-| BO1/DSO1 | Détecter automatiquement les tracés cardiaques anormaux pour déclencher une alerte | Classifier chaque ECG : normal / anormal | Supervisé – classification binaire | Phases suivantes |
-| BO2/DSO2 | Identifier le type d'anomalie pour adapter le niveau d'alerte | Classifier l'ECG parmi 5 catégories : NORM, MI, STTC, CD, HYP | Supervisé – classification multiclasse | Phases suivantes |
-| BO3/DSO3 | Personnaliser la surveillance selon le profil cardiaque | Segmenter les patients en profils homogènes | Non supervisé – clustering | **Réalisé (cette phase)** |
+| BO1/DSO1 | Personnaliser la surveillance selon le profil cardiaque | Segmenter les patients en profils homogènes | Non supervisé – clustering | **Réalisé (cette phase)** |
+| BO2/DSO2 | Détecter automatiquement les tracés cardiaques anormaux pour déclencher une alerte | Classifier chaque ECG : normal / anormal | Supervisé – classification binaire | Phases suivantes |
+| BO3/DSO3 | Identifier le type d'anomalie pour adapter le niveau d'alerte | Classifier l'ECG parmi 5 catégories : NORM, MI, STTC, CD, HYP | Supervisé – classification multiclasse | Phases suivantes |
 | BO4/DSO4 | Évaluer le vieillissement cardiovasculaire | Régression : estimer l'« âge cardiaque » à partir de l'ECG | Supervisé – régression | Phases suivantes |
 
 Pour s'y retrouver :
@@ -142,11 +142,25 @@ CRISP-DM (*Cross-Industry Standard Process for Data Mining*) découpe un projet 
 | 1. Compréhension métier | Quel problème veut-on résoudre, et pourquoi ? | **Cette phase** |
 | 2. Compréhension des données | Que contiennent les données, et quelle est leur qualité ? | **Cette phase** |
 | 3. Préparation des données | Comment rendre les données exploitables par un modèle ? | **Cette phase** |
-| 4. Modélisation | Quel modèle répond le mieux à l'objectif ? | **Cette phase** pour le DSO3 (clustering) |
+| 4. Modélisation | Quel modèle répond le mieux à l'objectif ? | **Cette phase** pour le DSO1 (clustering) |
 | 5. Évaluation | Le modèle répond-il vraiment au besoin métier ? | Phases suivantes |
 | 6. Déploiement | Comment intégrer le modèle dans le bracelet ? | Phases suivantes |
 
-Dans cette phase, la modélisation porte sur le **DSO3** : segmenter les patients en profils homogènes. Trois algorithmes de clustering sont comparés :
+La préparation des données (section 3 du notebook) suit cinq activités :
+
+```
+Data Cleaning → Data Transforms → Feature Engineering → Feature Selection → ACP
+```
+
+| Activité | Ce qui est fait |
+|---|---|
+| Data Cleaning | 1 ECG par patient, âge 300 → 90, doublons et colonnes constantes vérifiés, valeurs manquantes imputées par la médiane, valeurs aberrantes plafonnées (1er et 99e percentiles) |
+| Data Transforms | Encodage (one-hot, ordinal, label), transformation logarithmique testée, standardisation z-score |
+| Feature Engineering | Indicateur « onde P absente », angle QRS-T frontal |
+| Feature Selection | Filtres non supervisés de faible variance et de forte corrélation |
+| ACP | Critères de Kaiser, de la variance cumulée et du coude, cercle des corrélations, carte des individus |
+
+Dans cette phase, la modélisation porte sur le **DSO1** : segmenter les patients en profils homogènes. Trois algorithmes de clustering sont comparés :
 
 - **K-Means** : répartit les patients en *k* groupes, chacun organisé autour d'un centre moyen.
 - **CAH (Classification Ascendante Hiérarchique) avec le critère de Ward** : fusionne pas à pas les groupes les plus proches, en limitant l'augmentation de la dispersion à l'intérieur des groupes.
@@ -160,9 +174,9 @@ Comme il n'y a pas de « bonne réponse » en non supervisé, la qualité des gr
 | Davies-Bouldin | Ressemblance moyenne entre chaque groupe et son voisin le plus proche | plus bas |
 | Calinski-Harabasz | Rapport entre la séparation des groupes et leur compacité | plus élevé |
 
-Les DSO1, DSO2 et DSO4 seront modélisés dans les phases suivantes.
+Les DSO2, DSO3 et DSO4 seront modélisés dans les phases suivantes.
 
-## Résultats de la segmentation (DSO3)
+## Résultats de la segmentation (DSO1)
 
 Les trois algorithmes sont comparés sur le même échantillon de 5 000 patients, stratifié par diagnostic :
 
@@ -182,7 +196,16 @@ Les trois algorithmes sont comparés sur le même échantillon de 5 000 patients
 | D | 8,1 % | Troubles de la conduction : QRS large, QTc long (profil à surveiller en priorité) |
 | E | 5,7 % | Repolarisation anormale (axe T très dévié), onde P souvent absente |
 
-Les silhouettes restent modestes (0,11 à 0,16) : les patients forment un continuum plutôt que des groupes bien séparés. Le détail et l'interprétation complète se trouvent dans la section 4 du notebook.
+Les silhouettes restent modestes (0,11 à 0,16) : les patients forment un continuum plutôt que des groupes bien séparés.
+
+Vérifications complémentaires :
+
+- **K-Means « from scratch »** (NumPy) : il retrouve exactement la partition de scikit-learn (indice de Rand ajusté, ARI = 1,000).
+- **Accord entre algorithmes** (ARI) : 0,376 entre K-Means et la CAH, qui retrouvent les mêmes grands profils, et environ 0 pour DBSCAN.
+- **Accord avec les diagnostics** (ARI) : faible (0,111 pour K-Means). C'est attendu, car les profils décrivent des ECG et non des maladies.
+- **Tests de sensibilité** : avec une transformation logarithmique (ARI 0,812) ou sur 5 composantes de l'ACP (ARI 0,882), les profils changent peu, donc le modèle de référence est conservé.
+
+Le détail et l'interprétation complète se trouvent dans la section 4 du notebook. La section 1.4.1 indique, pour chaque objectif, les fichiers CSV et les colonnes utilisés.
 
 ## Références
 
